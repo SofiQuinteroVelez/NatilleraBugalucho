@@ -1,36 +1,114 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Natillera
 
-## Getting Started
+Aplicación web para una natillera de ahorro semanal (cada sábado del año).
 
-First, run the development server:
+- **La administradora** registra los aportes en efectivo, los préstamos, los abonos y las multas.
+- **Cada socio** entra con su correo y ve **en tiempo real solo lo suyo**: total ahorrado, si está atrasado (sábados y valor), multas pendientes y sus préstamos con saldo e interés a la fecha.
+
+Hecha con Next.js + Firebase (Authentication y Firestore).
+
+## Reglas de negocio
+
+| Concepto | Cómo funciona |
+| --- | --- |
+| Cuota | Fija por socio, definida al crearlo (se puede editar). |
+| Atraso | Cada sábado entre el primer sábado configurado y hoy sin aporte registrado. El sábado actual no cuenta como atraso hasta que pasa. |
+| Multas | Valor fijo por sábado atrasado. La administradora las genera desde *Aportes del sábado* (botón **Generar multas**, solo en sábados ya vencidos) y las marca como pagadas en *Multas*. |
+| Préstamos | Interés mensual simple sobre el saldo de capital, causado por días (mes = 30 días). Ej.: $1.000.000 al 3 % durante 30 días = $30.000. Cada abono separa capital e interés; si el interés se deja vacío se registra el causado a la fecha. |
+
+La lógica está en [src/lib/calculos.ts](src/lib/calculos.ts) con pruebas en [tests/calculos.test.ts](tests/calculos.test.ts).
+
+## Seguridad: cada socio ve solo lo suyo
+
+Lo garantizan las reglas de Firestore ([firestore.rules](firestore.rules)), no solo la interfaz:
+
+- La administradora tiene el permiso `admin: true` en su cuenta y puede leer y escribir todo.
+- Un socio solo puede **leer** documentos cuyo `socioId` sea su propio usuario. No puede escribir nada.
+
+Las pruebas de estas reglas están en [tests/reglas.test.ts](tests/reglas.test.ts).
+
+## Puesta en marcha
+
+### 1. Crear el proyecto en Firebase
+
+1. En <https://console.firebase.google.com> crea un proyecto.
+2. **Authentication → Método de acceso**: activa *Correo electrónico/contraseña*.
+3. **Firestore Database**: créala (modo producción, región `southamerica-east1` o la más cercana).
+4. **Configuración del proyecto → Tus apps**: agrega una app web y copia sus valores.
+5. **Configuración del proyecto → Cuentas de servicio**: *Generar nueva clave privada* (descarga un JSON).
+
+### 2. Variables de entorno
+
+```bash
+cp .env.local.example .env.local
+```
+
+Llena los valores del paso anterior. `FIREBASE_PRIVATE_KEY` va entre comillas dobles con los `\n` tal como vienen en el JSON. **No subas este archivo a ningún repositorio.**
+
+### 3. Publicar las reglas de seguridad
+
+```bash
+npx firebase login
+npx firebase use --add        # elige tu proyecto
+npx firebase deploy --only firestore:rules
+```
+
+### 4. Crear la cuenta de la administradora
+
+```bash
+npm install
+npm run set-admin -- admin@correo.com "contraseñaSegura" "Nombre"
+```
+
+### 5. Usar la app
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abre <http://localhost:3000>, entra como administradora y:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. **Configuración**: nombre, año, primer y último sábado, valor de la multa e interés mensual.
+2. **Socios**: crea cada socio con su correo, contraseña inicial y cuota semanal. Entrégale sus datos de acceso (puede cambiar la contraseña con *¿Olvidaste tu contraseña?*).
+3. **Aportes del sábado**: elige el sábado y presiona *Registrar* por cada socio que pagó.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Desarrollo local sin proyecto real (emuladores)
 
-## Learn More
+Requiere Java 11+ instalado.
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run emulators   # Auth + Firestore locales; panel en http://localhost:4000
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+En `.env.local` descomenta el bloque *Desarrollo local con emuladores* y luego:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run set-admin -- admin@demo.com 123456 Admin
+npm run dev
+```
 
-## Deploy on Vercel
+## Pruebas
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm test               # lógica de negocio (atrasos, multas, intereses)
+npm run test:reglas    # reglas de seguridad (levanta el emulador; requiere Java)
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Despliegue en Vercel
+
+1. Sube el proyecto a GitHub (sin `.env.local`).
+2. Impórtalo en <https://vercel.com> y agrega las mismas variables de `.env.local` (sin las de emuladores).
+3. En Firebase → Authentication → Configuración → *Dominios autorizados*, agrega el dominio de Vercel.
+
+## Estructura
+
+```
+src/app/login            Inicio de sesión
+src/app/mi-cuenta        Vista del socio (tiempo real)
+src/app/admin/*          Panel de la administradora
+src/app/api/socios       Crea cuentas de socios (solo administradora)
+src/components/ResumenSocio.tsx   Lo que ve el socio (también lo usa la administradora)
+src/lib/calculos.ts      Reglas de negocio
+firestore.rules          Seguridad
+scripts/set-admin.ts     Da permiso de administradora
+```

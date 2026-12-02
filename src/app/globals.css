@@ -1,26 +1,86 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --background: #f6f5f1;
+  --surface: #ffffff;
+  --foreground: #1c1f1d;
+  --muted: #6b716d;
+  --border: #e3e1da;
+  --primary: #1f7a4d;
+  --primary-soft: #e3f1e9;
+  --danger: #b42318;
+  --danger-soft: #fbe9e7;
+  --warning: #a15c07;
+  --warning-soft: #fdf1dc;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #121513;
+    --surface: #1b1f1c;
+    --foreground: #e9ece9;
+    --muted: #9aa29c;
+    --border: #2d332f;
+    --primary: #4cc38a;
+    --primary-soft: #1a3326;
+    --danger: #f97066;
+    --danger-soft: #3a1d1a;
+    --warning: #f5b546;
+    --warning-soft: #36290f;
   }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+@utility card {
+  @apply rounded-xl border border-border bg-surface p-4 sm:p-5;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-primary text-white hover:opacity-90 dark:text-black;
+}
+@utility btn-secondary {
+  @apply btn border border-border bg-surface hover:bg-background;
+}
+@utility input {
+  @apply w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20;
+}
+@utility label {
+  @apply mb-1 block text-xs font-medium text-muted;
+}
+@utility num {
+  @apply text-right tabular-nums;
+}
+
+@layer components {
+  .tabla {
+    @apply w-full text-left text-sm;
+  }
+  .tabla th {
+    @apply border-b border-border px-3 py-2 text-xs font-medium text-muted;
+  }
+  .tabla td {
+    @apply border-b border-border px-3 py-2;
+  }
 }

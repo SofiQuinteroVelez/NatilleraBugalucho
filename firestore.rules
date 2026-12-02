@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// Regla principal de la natillera:
+//  - La administradora (custom claim admin == true) lee y escribe todo.
+//  - Cada socio SOLO puede LEER su propia información. Nunca escribe.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function isOwner(socioId) {
+      return isSignedIn() && request.auth.uid == socioId;
+    }
+
+    // Configuración general (nombre, fechas, multa, tasa): todos los socios la leen.
+    match /config/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /socios/{socioId} {
+      allow read: if isAdmin() || isOwner(socioId);
+      allow write: if isAdmin();
+    }
+
+    match /aportes/{aporteId} {
+      allow read: if isAdmin() || isOwner(resource.data.socioId);
+      allow write: if isAdmin();
+    }
+
+    match /multas/{multaId} {
+      allow read: if isAdmin() || isOwner(resource.data.socioId);
+      allow write: if isAdmin();
+    }
+
+    match /prestamos/{prestamoId} {
+      allow read: if isAdmin() || isOwner(resource.data.socioId);
+      allow write: if isAdmin();
+
+      match /abonos/{abonoId} {
+        allow read: if isAdmin()
+          || isOwner(get(/databases/$(database)/documents/prestamos/$(prestamoId)).data.socioId);
+        allow write: if isAdmin();
+      }
+    }
+  }
+}
