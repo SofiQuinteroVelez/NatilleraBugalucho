@@ -4,10 +4,13 @@ import { collection, doc, query, where } from "firebase/firestore";
 import { useMemo } from "react";
 import { useConsulta, useDocumento } from "@/hooks/useColeccion";
 import { useConfig } from "@/hooks/useConfig";
-import { estadoAhorro, estadoPrestamo, sabadosEsperados, totalMultasPendientes } from "@/lib/calculos";
+import { estadoAhorro, sabadosEsperados, totalMultasPendientes } from "@/lib/calculos";
 import { db } from "@/lib/firebase";
-import { formatoFecha, formatoPesos, hoyISO } from "@/lib/fechas";
+import { formatoFecha, formatoPesos, hoyISO, nombreMes } from "@/lib/fechas";
+import { decimalATexto } from "@/lib/numeros";
+import { estadoPrestamo, normalizarPagos } from "@/lib/prestamos";
 import type { Abono, Aporte, Multa, Prestamo, Socio } from "@/lib/tipos";
+import { TarjetaRifas } from "./TarjetaRifas";
 import { Aviso, Dato, EnVivo, Etiqueta } from "./ui";
 
 /**
@@ -83,6 +86,8 @@ export function ResumenSocio({ socioId }: { socioId: string }) {
           tono={valorMultas > 0 ? "alerta" : "neutro"}
         />
       </div>
+
+      <TarjetaRifas socioId={socioId} anio={Number(hoy.slice(0, 4))} />
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Préstamos</h2>
@@ -176,7 +181,9 @@ export function ResumenSocio({ socioId }: { socioId: string }) {
 
 function TarjetaPrestamo({ prestamo, hoy }: { prestamo: Prestamo; hoy: string }) {
   const abonos = useConsulta<Abono>(collection(db, "prestamos", prestamo.id, "abonos"), `ab-${prestamo.id}`);
-  const e = estadoPrestamo(prestamo, abonos.datos, hoy);
+  // Solo los pagos de SU préstamo: las reglas no le dejan leer otros.
+  const pagos = normalizarPagos(abonos.datos);
+  const e = estadoPrestamo(prestamo, pagos, hoy);
   const avance = prestamo.monto ? (e.capitalPagado / prestamo.monto) * 100 : 0;
 
   return (
@@ -185,7 +192,7 @@ function TarjetaPrestamo({ prestamo, hoy }: { prestamo: Prestamo; hoy: string })
         <div>
           <p className="font-medium">Préstamo de {formatoPesos(prestamo.monto)}</p>
           <p className="text-xs text-muted">
-            Desembolsado el {formatoFecha(prestamo.fechaDesembolso)} · {(prestamo.tasaMensual * 100).toLocaleString("es-CO")}% mensual
+            Desembolsado el {formatoFecha(prestamo.fechaDesembolso)} · {decimalATexto(prestamo.tasaMensual * 100)} % mensual
           </p>
         </div>
         <Etiqueta tono={prestamo.estado === "activo" ? "alerta" : "ok"}>
@@ -193,36 +200,42 @@ function TarjetaPrestamo({ prestamo, hoy }: { prestamo: Prestamo; hoy: string })
         </Etiqueta>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <Cifra titulo="Saldo capital" valor={formatoPesos(e.saldoCapital)} />
-        <Cifra titulo="Interés a hoy" valor={formatoPesos(e.interesPendiente)} />
-        <Cifra titulo="Total para saldar" valor={formatoPesos(e.totalAdeudado)} fuerte />
+        <Cifra titulo="Capital pendiente" valor={formatoPesos(e.saldoCapital)} />
+        <Cifra titulo="Interés del mes" valor={formatoPesos(e.interesDelMes)} />
         <Cifra titulo="Intereses pagados" valor={formatoPesos(e.interesPagado)} />
+        <Cifra titulo="Interés pendiente" valor={formatoPesos(e.interesPendiente)} fuerte />
       </div>
       <div>
         <div className="h-2 overflow-hidden rounded-full bg-background">
           <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, avance)}%` }} />
         </div>
-        <p className="mt-1 text-xs text-muted">{Math.round(avance)}% del capital pagado</p>
+        <p className="mt-1 text-xs text-muted">
+          {Math.round(avance)}% del capital pagado · Total para saldar hoy: {formatoPesos(e.totalAdeudado)}
+        </p>
       </div>
-      {abonos.datos.length > 0 && (
+      {pagos.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-muted">Abonos ({abonos.datos.length})</summary>
+          <summary className="cursor-pointer text-muted">Pagos ({pagos.length})</summary>
           <table className="tabla mt-2">
             <thead>
               <tr>
                 <th>Fecha</th>
-                <th className="num">Capital</th>
-                <th className="num">Interés</th>
+                <th>Tipo</th>
+                <th>Mes que cubre</th>
+                <th className="num">Valor</th>
               </tr>
             </thead>
             <tbody>
-              {[...abonos.datos]
-                .sort((a, b) => b.fecha.localeCompare(a.fecha))
-                .map((a) => (
-                  <tr key={a.id}>
-                    <td>{formatoFecha(a.fecha)}</td>
-                    <td className="num">{formatoPesos(a.abonoCapital)}</td>
-                    <td className="num">{formatoPesos(a.abonoInteres)}</td>
+              {[...pagos]
+                .sort((a, b) => b.fecha.localeCompare(a.fecha) || a.tipo.localeCompare(b.tipo))
+                .map((p) => (
+                  <tr key={p.id}>
+                    <td>{formatoFecha(p.fecha)}</td>
+                    <td>{p.tipo === "capital" ? "Capital" : "Interés"}</td>
+                    <td className="capitalize">
+                      {nombreMes(Number(p.mesCubre.slice(5, 7)))} {p.mesCubre.slice(0, 4)}
+                    </td>
+                    <td className="num">{formatoPesos(p.valor)}</td>
                   </tr>
                 ))}
             </tbody>

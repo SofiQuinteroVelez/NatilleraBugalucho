@@ -1,5 +1,7 @@
 "use client";
 
+import { CampoDinero } from "@/components/CampoDinero";
+import { dinero, mensajeError } from "@/lib/esquemas";
 import { deleteDoc, doc, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import Link from "next/link";
 import { useState } from "react";
@@ -15,7 +17,7 @@ export default function AportesDelSabado() {
   const { config, socios, aportes, multas, cargando, error } = useAdminData();
   const hoy = hoyISO();
   const [fechaElegida, setFecha] = useState<string | null>(null);
-  const [valores, setValores] = useState<Record<string, string>>({});
+  const [valores, setValores] = useState<Record<string, number | null>>({});
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tono: "ok" | "peligro"; texto: string } | null>(null);
 
@@ -42,8 +44,9 @@ export default function AportesDelSabado() {
   const vencido = fecha < hoy;
 
   async function registrar(socioId: string, cuota: number) {
-    const valor = Number(valores[socioId] ?? cuota);
-    if (!(valor > 0)) return setMsg({ tono: "peligro", texto: "El valor debe ser mayor que cero." });
+    const leido = dinero.safeParse(socioId in valores ? valores[socioId] : cuota);
+    if (!leido.success) return setMsg({ tono: "peligro", texto: mensajeError(leido.error) });
+    const valor = leido.data;
     setOcupado(socioId);
     setMsg(null);
     try {
@@ -166,13 +169,11 @@ export default function AportesDelSabado() {
                     {pago ? (
                       <span className="tabular-nums">{formatoPesos(pago.valor)}</span>
                     ) : (
-                      <input
-                        type="number"
-                        min={0}
-                        step={1000}
+                      <CampoDinero
                         className="input py-1"
-                        value={valores[s.id] ?? String(s.cuotaSemanal)}
-                        onChange={(e) => setValores({ ...valores, [s.id]: e.target.value })}
+                        aria-label={`Aporte de ${s.nombre}`}
+                        value={s.id in valores ? valores[s.id] : s.cuotaSemanal}
+                        onChange={(n) => setValores({ ...valores, [s.id]: n })}
                       />
                     )}
                   </td>

@@ -39,15 +39,38 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Préstamos y sus pagos: el socio lee solo los suyos. Nadie escribe desde
+    // el navegador, ni la administradora: se escriben en /api/prestamos
+    // (servidor), que valida con zod y mueve el saldo junto con cada pago.
     match /prestamos/{prestamoId} {
       allow read: if isAdmin() || isOwner(resource.data.socioId);
-      allow write: if isAdmin();
+      allow write: if false;
 
       match /abonos/{abonoId} {
         allow read: if isAdmin()
           || isOwner(get(/databases/$(database)/documents/prestamos/$(prestamoId)).data.socioId);
-        allow write: if isAdmin();
+        allow write: if false;
       }
+    }
+
+    // Consulta de todos los abonos (collectionGroup) para el efectivo en mano: solo la administradora.
+    match /{ruta=**}/abonos/{abonoId} {
+      allow read: if isAdmin();
+    }
+
+    // Rifas: el documento solo tiene totales del grupo (pozo, participantes,
+    // ganador), así que todos los socios lo leen. Nadie escribe desde el
+    // navegador, ni la administradora: se escribe en /api/rifas (servidor),
+    // que valida con zod y recalcula el pozo.
+    match /rifas/{rifaId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // Lo que aportó cada socio a cada rifa: solo lo ve él y la administradora.
+    match /rifa_participantes/{participanteId} {
+      allow read: if isAdmin() || isOwner(resource.data.socioId);
+      allow write: if false;
     }
   }
 }

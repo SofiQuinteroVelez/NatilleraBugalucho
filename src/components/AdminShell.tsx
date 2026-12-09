@@ -9,6 +9,7 @@ const enlaces = [
   { href: "/admin/socios", texto: "Socios" },
   { href: "/admin/prestamos", texto: "Préstamos" },
   { href: "/admin/multas", texto: "Multas" },
+  { href: "/admin/pollas", texto: "Polla" },
   { href: "/admin/config", texto: "Configuración" },
 ];
 

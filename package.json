@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:reglas": "firebase emulators:exec --only firestore 'vitest run tests/reglas.test.ts'",
     "emulators": "firebase emulators:start --only auth,firestore",
-    "set-admin": "tsx --env-file-if-exists=.env.local scripts/set-admin.ts"
+    "set-admin": "tsx --env-file-if-exists=.env.local scripts/set-admin.ts",
+    "comparar-intereses": "tsx --env-file-if-exists=.env.local scripts/comparar-intereses.ts"
   },
   "dependencies": {
     "firebase": "^13.4.0",
@@ -21,7 +22,8 @@
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

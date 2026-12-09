@@ -5,6 +5,10 @@ import { useState } from "react";
 import { Aviso } from "@/components/ui";
 import { refConfig, useConfig } from "@/hooks/useConfig";
 import { esSabado, formatoFecha, hoyISO, sabadosDelAnio } from "@/lib/fechas";
+import { CampoDecimal, CampoDinero } from "@/components/CampoDinero";
+import { esquemaConfigValores, mensajeError } from "@/lib/esquemas";
+import { decimalATexto, leerDecimal } from "@/lib/numeros";
+import { parametrosRifa } from "@/lib/rifas";
 import type { ConfigNatillera } from "@/lib/tipos";
 
 function anioSugerido() {
@@ -28,16 +32,18 @@ function Formulario({ inicial }: { inicial: ConfigNatillera | null }) {
           anio: inicial.anio,
           fechaInicio: inicial.fechaInicio,
           fechaFin: inicial.fechaFin,
-          multaPorSemana: inicial.multaPorSemana,
-          tasaPct: +(inicial.tasaInteresMensual * 100).toFixed(4),
+          multaPorSemana: inicial.multaPorSemana as number | null,
+          tasaPct: decimalATexto(inicial.tasaInteresMensual * 100),
+          ...(parametrosRifa(inicial) as { valorBoleta: number | null; porcentajePremio: number | null }),
         }
       : {
           nombre: "Natillera",
           anio,
           fechaInicio: sabadosDelAnio(anio)[0],
           fechaFin: sabadosDelAnio(anio).at(-1)!,
-          multaPorSemana: 2000,
-          tasaPct: 3,
+          multaPorSemana: 2000 as number | null,
+          tasaPct: "3",
+          ...(parametrosRifa(null) as { valorBoleta: number | null; porcentajePremio: number | null }),
         },
   );
   const [msg, setMsg] = useState<{ tono: "ok" | "peligro"; texto: string } | null>(null);
@@ -54,14 +60,25 @@ function Formulario({ inicial }: { inicial: ConfigNatillera | null }) {
       return setMsg({ tono: "peligro", texto: "Las fechas de inicio y fin deben ser sábados." });
     if (form.fechaFin < form.fechaInicio)
       return setMsg({ tono: "peligro", texto: "La fecha de fin debe ser posterior a la de inicio." });
+    const valores = esquemaConfigValores.safeParse({
+      multaPorSemana: form.multaPorSemana,
+      tasaPct: leerDecimal(form.tasaPct),
+      valorBoleta: form.valorBoleta,
+      porcentajePremio: form.porcentajePremio,
+    });
+    if (!valores.success) return setMsg({ tono: "peligro", texto: mensajeError(valores.error) });
+    const { multaPorSemana, tasaPct, valorBoleta, porcentajePremio } = valores.data;
     try {
       await setDoc(refConfig(), {
         nombre: form.nombre.trim() || "Natillera",
         anio: form.anio,
         fechaInicio: form.fechaInicio,
         fechaFin: form.fechaFin,
-        multaPorSemana: Number(form.multaPorSemana) || 0,
-        tasaInteresMensual: (Number(form.tasaPct) || 0) / 100,
+        multaPorSemana,
+        // 2,5 % → 0.025, sin errores de coma flotante.
+        tasaInteresMensual: Math.round(tasaPct * 10_000) / 1_000_000,
+        valorBoleta,
+        porcentajePremio,
       });
       setMsg({ tono: "ok", texto: "Configuración guardada." });
     } catch (err) {
@@ -70,7 +87,7 @@ function Formulario({ inicial }: { inicial: ConfigNatillera | null }) {
   }
 
   return (
-    <form onSubmit={guardar} className="card max-w-xl space-y-4">
+    <form onSubmit={guardar} noValidate className="card max-w-xl space-y-4">
       <h1 className="text-xl font-semibold">Configuración de la natillera</h1>
       <div>
         <label className="label">Nombre</label>
@@ -96,13 +113,26 @@ function Formulario({ inicial }: { inicial: ConfigNatillera | null }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="label">Multa por sábado atrasado (COP)</label>
-          <input type="number" min={0} step={100} className="input" value={form.multaPorSemana} onChange={(e) => setForm({ ...form, multaPorSemana: Number(e.target.value) })} />
+          <CampoDinero value={form.multaPorSemana} onChange={(multaPorSemana) => setForm({ ...form, multaPorSemana })} />
         </div>
         <div>
           <label className="label">Interés mensual de préstamos (%)</label>
-          <input type="number" min={0} step={0.1} className="input" value={form.tasaPct} onChange={(e) => setForm({ ...form, tasaPct: Number(e.target.value) })} />
+          <CampoDecimal value={form.tasaPct} onChange={(tasaPct) => setForm({ ...form, tasaPct })} />
         </div>
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="label">Aporte a la polla mensual (COP)</label>
+          <CampoDinero value={form.valorBoleta} onChange={(valorBoleta) => setForm({ ...form, valorBoleta })} />
+        </div>
+        <div>
+          <label className="label">Premio de la polla (% del pozo)</label>
+          <CampoDinero value={form.porcentajePremio} onChange={(porcentajePremio) => setForm({ ...form, porcentajePremio })} />
+        </div>
+      </div>
+      <p className="text-xs text-muted">
+        El resto del pozo ({100 - Math.min(100, form.porcentajePremio ?? 0)} %) va a la reserva que se reparte a fin de año. Los cambios aplican a las rifas nuevas.
+      </p>
       {msg && <Aviso tono={msg.tono}>{msg.texto}</Aviso>}
       <button className="btn-primary">Guardar</button>
     </form>

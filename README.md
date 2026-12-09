@@ -14,9 +14,11 @@ Hecha con Next.js + Firebase (Authentication y Firestore).
 | Cuota | Fija por socio, definida al crearlo (se puede editar). |
 | Atraso | Cada sábado entre el primer sábado configurado y hoy sin aporte registrado. El sábado actual no cuenta como atraso hasta que pasa. |
 | Multas | Valor fijo por sábado atrasado. La administradora las genera desde *Aportes del sábado* (botón **Generar multas**, solo en sábados ya vencidos) y las marca como pagadas en *Multas*. |
+| Polla | (En el código y en Firestore se llama `rifas`.) El último sábado de cada mes. Cada participante aporta el valor de la boleta (10.000 por defecto, editable en *Configuración*). Pozo = suma de lo aportado; premio = `floor(pozo × % premio / 100)` (50 % por defecto); el resto es la **reserva**. El ganador debe haber pagado ese mes. A fin de año la reserva acumulada se reparte en proporción a lo que cada socio aportó a la polla, redondeado al peso sin que sobre ni falte nada. |
+| Efectivo en mano | Aportes + multas pagadas + intereses cobrados − capital prestado sin devolver + polla (todo lo recaudado − premios ya pagados). |
 | Préstamos | Interés mensual simple sobre el saldo de capital, causado por días (mes = 30 días). Ej.: $1.000.000 al 3 % durante 30 días = $30.000. Cada abono separa capital e interés; si el interés se deja vacío se registra el causado a la fecha. |
 
-La lógica está en [src/lib/calculos.ts](src/lib/calculos.ts) con pruebas en [tests/calculos.test.ts](tests/calculos.test.ts).
+La lógica está en [src/lib/calculos.ts](src/lib/calculos.ts) y [src/lib/rifas.ts](src/lib/rifas.ts), con pruebas en [tests/calculos.test.ts](tests/calculos.test.ts) y [tests/rifas.test.ts](tests/rifas.test.ts).
 
 ## Seguridad: cada socio ve solo lo suyo
 
@@ -24,6 +26,7 @@ Lo garantizan las reglas de Firestore ([firestore.rules](firestore.rules)), no s
 
 - La administradora tiene el permiso `admin: true` en su cuenta y puede leer y escribir todo.
 - Un socio solo puede **leer** documentos cuyo `socioId` sea su propio usuario. No puede escribir nada.
+- Polla: todos los socios leen los totales de cada polla (colección `rifas`), pero cada uno solo ve **su** aporte (`rifa_participantes`). Nadie escribe la polla desde el navegador, ni la administradora: se guardan por `/api/rifas`, que exige el permiso de administradora (`requireAdmin`), valida con zod y recalcula el pozo.
 
 Las pruebas de estas reglas están en [tests/reglas.test.ts](tests/reglas.test.ts).
 
@@ -90,7 +93,7 @@ npm run dev
 ## Pruebas
 
 ```bash
-npm test               # lógica de negocio (atrasos, multas, intereses)
+npm test               # lógica de negocio (atrasos, multas, intereses, polla) y permisos de /api/rifas
 npm run test:reglas    # reglas de seguridad (levanta el emulador; requiere Java)
 ```
 
@@ -107,8 +110,12 @@ src/app/login            Inicio de sesión
 src/app/mi-cuenta        Vista del socio (tiempo real)
 src/app/admin/*          Panel de la administradora
 src/app/api/socios       Crea cuentas de socios (solo administradora)
+src/app/api/rifas        Crea, edita y borra la polla (solo administradora)
+src/app/admin/pollas     Polla: nueva polla, ganador, tabla del año y reparto
 src/components/ResumenSocio.tsx   Lo que ve el socio (también lo usa la administradora)
 src/lib/calculos.ts      Reglas de negocio
+src/lib/rifas.ts         Cálculos de la polla (pozo, premio, reserva, reparto)
+src/lib/esquemas.ts      Validación zod
 firestore.rules          Seguridad
 scripts/set-admin.ts     Da permiso de administradora
 ```

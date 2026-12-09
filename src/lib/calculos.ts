@@ -1,5 +1,7 @@
-import type { Abono, Aporte, ConfigNatillera, Multa, Prestamo, Socio } from "./tipos";
-import { diasEntre, sumarDias } from "./fechas";
+import type { Abono, Aporte, ConfigNatillera, Multa, Prestamo, Rifa, Socio } from "./tipos";
+import { sumarDias } from "./fechas";
+import { deTipo, normalizarPagos, sumar } from "./prestamos";
+import { cajaRifas } from "./rifas";
 
 /**
  * Sábados en los que ya debía haberse hecho el aporte: desde fechaInicio
@@ -58,50 +60,25 @@ export function totalMultasPendientes(multas: Pick<Multa, "valor" | "pagada">[])
   return multas.filter((m) => !m.pagada).reduce((t, m) => t + m.valor, 0);
 }
 
-export interface EstadoPrestamo {
-  saldoCapital: number;
-  interesCausado: number;
-  interesPagado: number;
-  interesPendiente: number;
-  totalAdeudado: number;
-  capitalPagado: number;
+export interface EntradasEfectivo {
+  aportes: Pick<Aporte, "valor">[];
+  multas: Pick<Multa, "valor" | "pagada">[];
+  prestamos: Pick<Prestamo, "saldoCapital">[];
+  /** Abonos de todos los préstamos, en formato nuevo o antiguo. */
+  abonos: Abono[];
+  rifas: Pick<Rifa, "pozo" | "porcentajePremio" | "premioPagado">[];
 }
 
 /**
- * Interés mensual simple sobre el saldo de capital, causado por días (mes = 30 días).
- * Se recorre cada tramo entre abonos con el saldo vigente en ese tramo.
+ * Efectivo que debe tener la natillera en la caja:
+ *   aportes + multas pagadas + intereses cobrados − capital prestado aún sin devolver
+ *   + rifas (todo lo recaudado − premios ya entregados).
+ * El capital abonado ya está descontado del saldo de cada préstamo.
  */
-export function estadoPrestamo(
-  prestamo: Pick<Prestamo, "monto" | "tasaMensual" | "fechaDesembolso">,
-  abonos: Pick<Abono, "fecha" | "abonoCapital" | "abonoInteres">[],
-  hoy: string,
-): EstadoPrestamo {
-  const ordenados = [...abonos].sort((a, b) => a.fecha.localeCompare(b.fecha));
-  let saldo = prestamo.monto;
-  let desde = prestamo.fechaDesembolso;
-  let interesCausado = 0;
-  let interesPagado = 0;
-
-  for (const ab of ordenados) {
-    const dias = Math.max(0, diasEntre(desde, ab.fecha));
-    interesCausado += saldo * prestamo.tasaMensual * (dias / 30);
-    saldo = Math.max(0, saldo - ab.abonoCapital);
-    interesPagado += ab.abonoInteres;
-    if (ab.fecha > desde) desde = ab.fecha;
-  }
-  if (saldo > 0) {
-    const dias = Math.max(0, diasEntre(desde, hoy));
-    interesCausado += saldo * prestamo.tasaMensual * (dias / 30);
-  }
-
-  interesCausado = Math.round(interesCausado);
-  const interesPendiente = Math.max(0, interesCausado - interesPagado);
-  return {
-    saldoCapital: saldo,
-    interesCausado,
-    interesPagado,
-    interesPendiente,
-    totalAdeudado: saldo + interesPendiente,
-    capitalPagado: prestamo.monto - saldo,
-  };
+export function efectivoEnMano(e: EntradasEfectivo): number {
+  const aportes = e.aportes.reduce((t, a) => t + a.valor, 0);
+  const multas = e.multas.filter((m) => m.pagada).reduce((t, m) => t + m.valor, 0);
+  const intereses = sumar(deTipo(normalizarPagos(e.abonos), "interes"));
+  const prestado = e.prestamos.reduce((t, p) => t + p.saldoCapital, 0);
+  return aportes + multas + intereses - prestado + cajaRifas(e.rifas);
 }

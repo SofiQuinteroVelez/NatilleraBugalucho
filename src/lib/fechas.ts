@@ -44,6 +44,12 @@ export function sabadoAnterior(fecha: string): string {
   return sumarDias(fecha, -((dia - 6 + 7) % 7));
 }
 
+/** Último sábado del mes (mes de 1 a 12), como "YYYY-MM-DD". */
+export function ultimoSabado(anio: number, mes: number): string {
+  // Día 0 del mes siguiente = último día de este mes.
+  return sabadoAnterior(toISO(new Date(Date.UTC(anio, mes, 0))));
+}
+
 /** Todos los sábados del año (útil para configurar la natillera). */
 export function sabadosDelAnio(anio: number): string[] {
   const res: string[] = [];
@@ -71,4 +77,14 @@ export function formatoPesos(valor: number): string {
     currency: "COP",
     maximumFractionDigits: 0,
   }).format(Math.round(valor));
+}
+
+export const MESES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** "enero", "febrero"… (mes de 1 a 12). */
+export function nombreMes(mes: number): string {
+  return MESES[mes - 1] ?? String(mes);
 }

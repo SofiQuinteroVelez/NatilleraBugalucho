@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { Aviso, Dato, EnVivo, Etiqueta } from "@/components/ui";
 import { useAdminData } from "@/hooks/useAdminData";
-import { estadoAhorro, totalMultasPendientes } from "@/lib/calculos";
+import { efectivoEnMano, estadoAhorro, totalMultasPendientes } from "@/lib/calculos";
+import { cajaRifas } from "@/lib/rifas";
 import { formatoFecha, formatoPesos, hoyISO } from "@/lib/fechas";
 
 export default function Resumen() {
-  const { config, socios, aportes, multas, prestamos, cargando, error } = useAdminData();
+  const { config, socios, aportes, multas, prestamos, abonos, rifas, cargando, error } = useAdminData();
   const hoy = hoyISO();
 
   if (error) return <Aviso>{error}</Aviso>;
@@ -23,6 +24,8 @@ export default function Resumen() {
   const activos = prestamos.filter((p) => p.estado === "activo");
   const carteraPrestada = activos.reduce((t, p) => t + p.saldoCapital, 0);
   const multasPend = totalMultasPendientes(multas);
+  const efectivo = efectivoEnMano({ aportes, multas, prestamos, abonos, rifas });
+  const enRifas = cajaRifas(rifas);
 
   const filas = socios
     .filter((s) => s.activo)
@@ -50,7 +53,13 @@ export default function Resumen() {
         <EnVivo />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Dato
+          titulo="Efectivo en mano"
+          valor={formatoPesos(efectivo)}
+          detalle={`Incluye ${formatoPesos(enRifas)} de pollas`}
+          tono={efectivo < 0 ? "peligro" : "ok"}
+        />
         <Dato titulo="Total ahorrado" valor={formatoPesos(totalAhorrado)} tono="ok" />
         <Dato titulo="Socios activos" valor={filas.length} detalle={`${atrasados.length} atrasado(s)`} />
         <Dato titulo="Capital prestado" valor={formatoPesos(carteraPrestada)} detalle={`${activos.length} préstamo(s) activo(s)`} />

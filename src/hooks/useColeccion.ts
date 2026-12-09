@@ -20,14 +20,21 @@ interface Recibido<T> {
  * consulta (no es comparable por referencia); mientras no llegue el primer
  * resultado para esa clave, `cargando` es true.
  */
-export function useConsulta<T>(consulta: Query, clave: string): Suscripcion<T[]> {
+export function useConsulta<T>(consulta: Query, clave: string, conPadre = false): Suscripcion<T[]> {
   const [recibido, setRecibido] = useState<Recibido<T[]> | null>(null);
 
   useEffect(
     () =>
       onSnapshot(
         consulta,
-        (snap) => setRecibido({ clave, datos: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as T), error: null }),
+        (snap) =>
+          setRecibido({
+            clave,
+            // conPadre: agrega `padreId`, el id del documento que contiene la subcolección
+            // (útil en consultas collectionGroup, p. ej. a qué préstamo pertenece un abono).
+            datos: snap.docs.map((d) => ({ id: d.id, ...(conPadre ? { padreId: d.ref.parent.parent?.id } : {}), ...d.data() }) as T),
+            error: null,
+          }),
         (err) => setRecibido({ clave, datos: [], error: err.message }),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps

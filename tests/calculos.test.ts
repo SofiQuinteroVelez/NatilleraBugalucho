@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { estadoAhorro, estadoPrestamo, sabadosEsperados, sociosParaMultar, totalMultasPendientes } from "../src/lib/calculos";
+import { estadoAhorro, sabadosEsperados, sociosParaMultar, totalMultasPendientes } from "../src/lib/calculos";
+import { estadoPrestamoDiario as estadoPrestamo } from "../src/lib/prestamos-legado";
 import { esSabado, hoyISO, proximoSabado, sabadoAnterior, sabadosDelAnio } from "../src/lib/fechas";
 
 const config = { fechaInicio: "2027-01-02", fechaFin: "2027-12-25" };
@@ -54,7 +55,7 @@ describe("ahorro", () => {
   });
 });
 
-describe("préstamos", () => {
+describe("préstamos (cálculo diario anterior, solo para comparar)", () => {
   const p = { monto: 1_000_000, tasaMensual: 0.03, fechaDesembolso: "2027-01-01" };
 
   it("causa 30.000 de interés tras 30 días al 3%", () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { CampoDinero } from "@/components/CampoDinero";
+import { dinero, mensajeError } from "@/lib/esquemas";
 import { doc, updateDoc } from "firebase/firestore";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,12 +12,13 @@ import { db } from "@/lib/firebase";
 import { formatoPesos } from "@/lib/fechas";
 import type { Socio } from "@/lib/tipos";
 
-const vacio = { nombre: "", documento: "", telefono: "", email: "", password: "", cuotaSemanal: "20000" };
+const vacio = { nombre: "", documento: "", telefono: "", email: "", password: "" };
 
 export default function Socios() {
   const { user } = useSesion();
   const { socios, cargando, error } = useAdminData();
   const [form, setForm] = useState(vacio);
+  const [cuota, setCuota] = useState<number | null>(20_000);
   const [abierto, setAbierto] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState<{ tono: "ok" | "peligro"; texto: string } | null>(null);
@@ -24,13 +27,15 @@ export default function Socios() {
   async function crear(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
-    setEnviando(true);
     setMsg(null);
+    const cuotaOk = dinero.safeParse(cuota);
+    if (!cuotaOk.success) return setMsg({ tono: "peligro", texto: `Cuota semanal: ${mensajeError(cuotaOk.error).toLowerCase()}` });
+    setEnviando(true);
     try {
       const res = await fetch("/api/socios", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
-        body: JSON.stringify({ ...form, cuotaSemanal: Number(form.cuotaSemanal) }),
+        body: JSON.stringify({ ...form, cuotaSemanal: cuotaOk.data }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Error");
@@ -39,6 +44,7 @@ export default function Socios() {
         texto: `Socio creado. Entrégale su usuario (${form.email}) y la contraseña inicial; puede cambiarla con "¿Olvidaste tu contraseña?".`,
       });
       setForm(vacio);
+      setCuota(20_000);
       setAbierto(false);
     } catch (err) {
       setMsg({ tono: "peligro", texto: (err as Error).message });
@@ -69,11 +75,14 @@ export default function Socios() {
       {msg && <Aviso tono={msg.tono}>{msg.texto}</Aviso>}
 
       {abierto && (
-        <form onSubmit={crear} className="card grid gap-4 sm:grid-cols-2">
+        <form onSubmit={crear} noValidate className="card grid gap-4 sm:grid-cols-2">
           {campo("nombre", "Nombre completo", "text", true)}
           {campo("documento", "Documento")}
           {campo("telefono", "Teléfono", "tel")}
-          {campo("cuotaSemanal", "Cuota semanal (COP)", "number", true)}
+          <div>
+            <label className="label" htmlFor="s-cuota">Cuota semanal (COP)</label>
+            <CampoDinero id="s-cuota" value={cuota} onChange={setCuota} />
+          </div>
           {campo("email", "Correo (será su usuario)", "email", true)}
           {campo("password", "Contraseña inicial (mín. 6)", "text", true)}
           <div className="sm:col-span-2">
@@ -142,13 +151,20 @@ function FilaEdicion({ socio, alTerminar }: { socio: Socio; alTerminar: () => vo
     nombre: socio.nombre,
     documento: socio.documento ?? "",
     telefono: socio.telefono ?? "",
-    cuotaSemanal: String(socio.cuotaSemanal),
+    cuotaSemanal: socio.cuotaSemanal as number | null,
     activo: socio.activo,
   });
+  const [error, setError] = useState<string | null>(null);
 
   async function guardar() {
-    await updateDoc(doc(db, "socios", socio.id), { ...f, cuotaSemanal: Number(f.cuotaSemanal) || socio.cuotaSemanal });
-    alTerminar();
+    const cuota = dinero.safeParse(f.cuotaSemanal);
+    if (!cuota.success) return setError(`Cuota: ${mensajeError(cuota.error).toLowerCase()}`);
+    try {
+      await updateDoc(doc(db, "socios", socio.id), { ...f, cuotaSemanal: cuota.data });
+      alTerminar();
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   return (
@@ -161,7 +177,8 @@ function FilaEdicion({ socio, alTerminar }: { socio: Socio; alTerminar: () => vo
         <input className="input py-1" placeholder="Teléfono" value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} />
       </td>
       <td>
-        <input type="number" className="input py-1" value={f.cuotaSemanal} onChange={(e) => setF({ ...f, cuotaSemanal: e.target.value })} />
+        <CampoDinero className="input py-1" aria-label="Cuota semanal" value={f.cuotaSemanal} onChange={(n) => setF({ ...f, cuotaSemanal: n })} />
+        {error && <p className="mt-1 text-xs text-danger">{error}</p>}
       </td>
       <td>
         <label className="flex items-center gap-2 text-xs">
