@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSesion } from "./AuthProvider";
@@ -60,8 +61,8 @@ export function Encabezado({ enlaces }: { enlaces?: { href: string; texto: strin
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="text-lg font-semibold">
-          Natillera
+        <Link href="/" className="flex items-center" aria-label="Natillera — inicio">
+          <Image src="/logo.png" alt="Natillera" width={850} height={524} loading="eager" className="h-11 w-auto" />
         </Link>
         <div className="flex items-center gap-3 text-sm">
           <span className="hidden text-muted sm:inline">{user?.email}</span>

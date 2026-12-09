@@ -1,6 +1,7 @@
 "use client";
 
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSesion } from "@/components/AuthProvider";
@@ -47,8 +48,9 @@ export default function Login() {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-10">
       <form onSubmit={entrar} className="card w-full max-w-sm space-y-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Natillera</h1>
+        <div className="text-center">
+          <Image src="/logo.png" alt="Natillera" width={850} height={524} loading="eager" className="mx-auto mb-3 h-auto w-56" />
+          <h1 className="sr-only">Natillera</h1>
           <p className="text-sm text-muted">Consulta tus aportes y préstamos.</p>
         </div>
         <div>
